@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Status {
+  DRAFT
+  PUBLISHED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO_EMBED
+}
+
+model Admin {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+}
+
+model Session {
+  tokenHash String   @id @db.Char(64)
+  adminId   Int
+  expiresAt DateTime
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+}
+
+model LoginAttempt {
+  id        Int      @id @default(autoincrement())
+  email     String
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
+
+model Project {
+  id             Int            @id @default(autoincrement())
+  title          String         @db.VarChar(150)
+  slug           String         @unique
+  summary        String         @db.VarChar(300)
+  body           String         @db.Text
+  client         String?
+  year           Int?
+  liveUrl        String?        @db.VarChar(500)
+  status         Status         @default(DRAFT)
+  featured       Boolean        @default(false)
+  sortOrder      Int            @default(0)
+  seoTitle       String?
+  seoDescription String?        @db.VarChar(300)
+  coverId        Int?
+  cover          Media?         @relation("Cover", fields: [coverId], references: [id], onDelete: SetNull)
+  categoryId     Int?
+  category       Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  gallery        ProjectMedia[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([status, sortOrder])
+  @@index([coverId])
+  @@index([categoryId])
+}
+
+enum EntryKind {
+  BOOK
+  ARTICLE
+  PHOTO
+  COLLAB
+}
+
+/// Books, articles, photographs and collaborations. What each kind calls its fields is set in src/lib/sections.ts.
+model Entry {
+  id        Int       @id @default(autoincrement())
+  kind      EntryKind
+  title     String    @db.VarChar(150)
+  slug      String    @db.VarChar(150)
+  summary   String    @db.VarChar(300)
+  body      String    @db.MediumText
+  label     String?
+  year      Int?
+  date      DateTime? @db.Date
+  link      String?   @db.VarChar(500)
+  status    Status    @default(DRAFT)
+  sortOrder Int       @default(0)
+  coverId   Int?
+  cover     Media?    @relation(fields: [coverId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([kind, slug])
+  @@index([kind, status, sortOrder])
+  @@index([coverId])
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  slug     String    @unique
+  projects Project[]
+}
+
+model Media {
+  id        Int            @id @default(autoincrement())
+  type      MediaType      @default(IMAGE)
+  url       String         @db.VarChar(500)
+  alt       String         @default("")
+  width     Int?
+  height    Int?
+  createdAt DateTime       @default(now())
+  coverOf   Project[]      @relation("Cover")
+  usedIn    ProjectMedia[]
+  entries   Entry[]
+}
+
+model ProjectMedia {
+  projectId Int
+  mediaId   Int
+  sortOrder Int     @default(0)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  media     Media   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, mediaId])
+  @@index([mediaId])
+}
+
+model ContentBlock {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  email     String
+  phone     String?  @db.VarChar(40)
+  topic     String?  @db.VarChar(100)
+  body      String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([isRead, createdAt])
+  @@index([email, createdAt])
+}
